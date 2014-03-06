@@ -1,11 +1,18 @@
 Summary:   Session applications to manage packages
 Name:      gnome-packagekit
 Version:   3.8.2
-Release:   2%{?dist}
+Release:   10%{?dist}
 License:   GPLv2+
 Group:     Applications/System
 URL:       http://www.packagekit.org
 Source0:   http://download.gnome.org/sources/gnome-packagekit/3.8/%{name}-%{version}.tar.xz
+
+# RHEL Specific
+Patch1: 0001-RHEL7-does-not-include-Apper.patch
+Patch2: 0001-Do-not-show-the-category-group-icons-in-RHEL.patch
+Patch3: translations.patch
+Patch4: gnome-packagekit-fix-close-button.patch
+Patch5: 0001-Change-the-UI-policy-to-show-the-comps-tree.patch
 
 # Upstream already
 Patch99: 0001-Ignore-package-progress-updates-when-the-transaction.patch
@@ -55,6 +62,11 @@ removing packages on your system.
 
 %prep
 %setup -q
+%patch1 -p1 -b .show-tools-in-kde
+%patch2 -p1 -b .no-cat-groups-icons
+%patch3 -p2 -b .translations
+%patch4 -p1 -b .close-button
+%patch5 -p1 -b .category-groups
 %patch99 -p1 -b .git
 
 %build
@@ -114,6 +126,37 @@ glib-compile-schemas %{_datadir}/glib-2.0/schemas &> /dev/null || :
 %{_datadir}/GConf/gsettings/org.gnome.packagekit.gschema.migrate
 
 %changelog
+* Thu Mar 06 2014 Richard Hughes <rhughes@redhat.com> - 3.8.2-10
+- Change the UI policy to show the comps tree
+- Resolves: #959983
+
+* Fri Feb 28 2014 Matthias Clasen <mclasen@redhat.com> - 3.8.2-9
+- Rebuild
+- Resolves: #1070810
+
+* Fri Jan 24 2014 Daniel Mach <dmach@redhat.com> - 3.8.2-8
+- Mass rebuild 2014-01-24
+
+* Mon Jan 13 2014 Richard Hughes <rhughes@redhat.com> - 3.8.2-7
+- Don't hide titlebar when maximized
+- Resolves: #1047486
+
+* Fri Dec 27 2013 Daniel Mach <dmach@redhat.com> - 3.8.2-6
+- Mass rebuild 2013-12-27
+
+* Thu Dec 12 2013 Matthias Clasen <mclasen@redhat.com> - 3.8.2-5
+- Update translations
+- Resolves: #1030344
+
+* Mon Nov 25 2013 Richard Hughes <rhughes@redhat.com> - 3.8.2-4
+- Don't show missing icons for comps groups
+- Resolves: #959983
+
+* Mon Nov 25 2013 Richard Hughes <rhughes@redhat.com> - 3.8.2-3
+- Show the update and installer items in a KDE desktop as RHEL does not
+  ship Apper.
+- Resolves: #1033672
+
 * Tue Jun 18 2013 Richard Hughes <rhughes@redhat.com> - 3.8.2-2
 - Ignore package progress updates when the transaction is being simulated which
   fixes the 100% CPU issue when trying to update a large number of packages.
