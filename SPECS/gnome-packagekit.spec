@@ -1,32 +1,26 @@
 Summary:   Session applications to manage packages
 Name:      gnome-packagekit
-Version:   3.8.2
-Release:   10%{?dist}
+Version:   3.14.3
+Release:   5%{?dist}
 License:   GPLv2+
 Group:     Applications/System
 URL:       http://www.packagekit.org
-Source0:   http://download.gnome.org/sources/gnome-packagekit/3.8/%{name}-%{version}.tar.xz
+Source0:   http://download.gnome.org/sources/gnome-packagekit/3.14/%{name}-%{version}.tar.xz
 
-# RHEL Specific
-Patch1: 0001-RHEL7-does-not-include-Apper.patch
-Patch2: 0001-Do-not-show-the-category-group-icons-in-RHEL.patch
-Patch3: translations.patch
-Patch4: gnome-packagekit-fix-close-button.patch
-Patch5: 0001-Change-the-UI-policy-to-show-the-comps-tree.patch
+# Upstream patch
+Patch0:    0001-Avoid-registering-two-main-desktop-file-categories.patch
 
-# Upstream already
-Patch99: 0001-Ignore-package-progress-updates-when-the-transaction.patch
+Patch5:    0001-Change-the-UI-policy-to-show-the-comps-tree.patch
+Patch6:    0001-Use-the-pre-gnome-software-application-names.patch
 
-Requires:  gnome-icon-theme
-Requires:  gnome-settings-daemon-updates
-Requires:  dbus-x11 >= 1.1.2
-Requires:  PackageKit >= 0.5.0
+Requires:  adwaita-icon-theme
+Requires:  dbus-x11%{?_isa} >= 1.1.2
+Requires:  PackageKit%{?_isa} >= 0.5.0
 Requires:  PackageKit-libs >= 0.5.0
-Requires:  PackageKit-device-rebind >= 0.5.0
 Requires:  shared-mime-info
 Requires:  iso-codes
-Requires:  libcanberra >= 0.10
-Requires:  upower >= 0.9.0
+# at 0.10 since 2008 (Fedora 10)
+Requires:  libcanberra%{?_isa} >= 0.10
 
 # required because KPackageKit provides exactly the same interface
 Provides: PackageKit-session-service
@@ -49,7 +43,6 @@ BuildRequires: fontconfig-devel
 BuildRequires: libcanberra-devel
 BuildRequires: libgudev1-devel
 BuildRequires: libxslt
-BuildRequires: upower-devel >= 0.9.0
 BuildRequires: docbook-utils
 BuildRequires: systemd-devel
 BuildRequires: polkit-devel
@@ -60,14 +53,27 @@ gnome-packagekit provides session applications for the PackageKit API.
 There are several utilities designed for installing, updating and
 removing packages on your system.
 
+%package installer
+Summary: PackageKit package installer
+Requires: %{name}%{?_isa} = %{version}-%{release}
+
+%description installer
+A graphical package installer for PackageKit which is used to manage software
+not shown in GNOME Software.
+
+%package updater
+Summary: PackageKit package updater
+Requires: %{name}%{?_isa} = %{version}-%{release}
+
+%description updater
+A graphical package updater for PackageKit which is used to update packages
+without rebooting.
+
 %prep
 %setup -q
-%patch1 -p1 -b .show-tools-in-kde
-%patch2 -p1 -b .no-cat-groups-icons
-%patch3 -p2 -b .translations
-%patch4 -p1 -b .close-button
+%patch0 -p1 -b .desktop-file-category
 %patch5 -p1 -b .category-groups
-%patch99 -p1 -b .git
+%patch6 -p1 -b .funky-name
 
 %build
 %configure --enable-systemd
@@ -79,18 +85,14 @@ make install DESTDIR=$RPM_BUILD_ROOT
 # nuke the ChangeLog file, it's huge
 rm -f $RPM_BUILD_ROOT%{_datadir}/doc/gnome-packagekit-*/ChangeLog
 
-for i in gpk-application gpk-update-viewer gpk-install-local-file gpk-log gpk-prefs ; do
-  desktop-file-install --delete-original                                \
-    --dir=$RPM_BUILD_ROOT%{_datadir}/applications/                      \
-    $RPM_BUILD_ROOT%{_datadir}/applications/$i.desktop
-done
+# use gnome-software for installing local files
+rm -f $RPM_BUILD_ROOT%{_datadir}/applications/gpk-install-local-file.desktop
 
 %find_lang %name --with-gnome
 
 %post
 touch --no-create %{_datadir}/icons/hicolor &>/dev/null || :
 update-desktop-database %{_datadir}/applications &> /dev/null || :
-update-mime-database %{_datadir}/mime &> /dev/null || :
 
 %postun
 if [ $1 -eq 0 ] ; then
@@ -99,7 +101,6 @@ if [ $1 -eq 0 ] ; then
     glib-compile-schemas %{_datadir}/glib-2.0/schemas &> /dev/null || :
 fi
 update-desktop-database %{_datadir}/applications &> /dev/null || :
-update-mime-database %{_datadir}/mime &> /dev/null || :
 
 %posttrans
 gtk-update-icon-cache %{_datadir}/icons/hicolor &>/dev/null || :
@@ -107,9 +108,17 @@ glib-compile-schemas %{_datadir}/glib-2.0/schemas &> /dev/null || :
 
 %files -f %{name}.lang
 %doc AUTHORS COPYING NEWS README
-%{_bindir}/gpk-*
+%{_bindir}/gpk-dbus-service
+%{_bindir}/gpk-install-local-file
+%{_bindir}/gpk-log
+%{_bindir}/gpk-prefs
 %dir %{_datadir}/gnome-packagekit
-%{_datadir}/gnome-packagekit/gpk-*.ui
+%{_datadir}/gnome-packagekit/gpk-client.ui
+%{_datadir}/gnome-packagekit/gpk-error.ui
+%{_datadir}/gnome-packagekit/gpk-eula.ui
+%{_datadir}/gnome-packagekit/gpk-log.ui
+%{_datadir}/gnome-packagekit/gpk-prefs.ui
+%{_datadir}/gnome-packagekit/gpk-signature.ui
 %dir %{_datadir}/gnome-packagekit/icons
 %dir %{_datadir}/gnome-packagekit/icons/hicolor
 %dir %{_datadir}/gnome-packagekit/icons/hicolor/*
@@ -118,14 +127,55 @@ glib-compile-schemas %{_datadir}/glib-2.0/schemas &> /dev/null || :
 %{_datadir}/gnome-packagekit/icons/hicolor/scalable/*/*.svg*
 %{_datadir}/icons/hicolor/*/*/*.png
 %{_datadir}/icons/hicolor/scalable/*/*.svg*
-%{_datadir}/man/man1/*.1.gz
-%{python_sitelib}/packagekit/*py*
-%{_datadir}/applications/gpk-*.desktop
+%{_datadir}/man/man1/gpk-dbus-service.1.gz
+%{_datadir}/man/man1/gpk-install-local-file.1.gz
+%{_datadir}/man/man1/gpk-log.1.gz
+%{_datadir}/man/man1/gpk-prefs.1.gz
+%{_datadir}/applications/gpk-dbus-service.desktop
+%{_datadir}/applications/gpk-log.desktop
+%{_datadir}/applications/gpk-prefs.desktop
 %{_datadir}/dbus-1/services/org.freedesktop.PackageKit.service
 %{_datadir}/glib-2.0/schemas/org.gnome.packagekit.gschema.xml
 %{_datadir}/GConf/gsettings/org.gnome.packagekit.gschema.migrate
 
+%files installer
+%defattr(-,root,root,-)
+%{_bindir}/gpk-application
+%{_datadir}/appdata/gpk-application.appdata.xml
+%{_datadir}/applications/gpk-application.desktop
+%{_datadir}/gnome-packagekit/gpk-application.ui
+%{_datadir}/man/man1/gpk-application.1.gz
+
+%files updater
+%defattr(-,root,root,-)
+%{_bindir}/gpk-update-viewer
+%{_datadir}/appdata/gpk-update-viewer.appdata.xml
+%{_datadir}/applications/gpk-update-viewer.desktop
+%{_datadir}/gnome-packagekit/gpk-update-viewer.ui
+%{_datadir}/man/man1/gpk-update-viewer.1.gz
+
 %changelog
+* Fri Jul 17 2015 Kalev Lember <klember@redhat.com> - 3.14.3-5
+- Avoid registering two main desktop file categories
+- Resolves: #1226036
+
+* Thu Jul 09 2015 Richard Hughes <rhughes@redhat.com> - 3.14.3-4
+- Use a different application name in the menu.
+- Resolves: #1174550
+
+* Thu Jun 18 2015 Richard Hughes <rhughes@redhat.com> - 3.14.3-3
+- Re-apply the fix "Change the UI policy to show the comps tree" as it was
+  lost in the rebase process.
+- Resolves: #1174550
+
+* Thu Jun 18 2015 Richard Hughes <rhughes@redhat.com> - 3.14.3-2
+- Rebuild against the new PackageKit to avoid installing the compat library.
+- Resolves: #1174550
+
+* Wed May 27 2015 Richard Hughes <rhughes@redhat.com> - 3.14.3-1
+- Update to 3.14.3
+- Resolves: #1174550
+
 * Thu Mar 06 2014 Richard Hughes <rhughes@redhat.com> - 3.8.2-10
 - Change the UI policy to show the comps tree
 - Resolves: #959983
